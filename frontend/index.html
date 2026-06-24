@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Divide Contas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="app">
+
+  <!-- Sidebar: lista de eventos -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h1 class="brand">Divide<span class="brand-accent">Contas</span></h1>
+      <p class="brand-sub">cada evento, contas certas</p>
+    </div>
+
+    <button class="btn-novo-evento" id="btn-novo-evento">
+      <span class="plus">+</span> Novo evento
+    </button>
+
+    <div class="lista-eventos" id="lista-eventos">
+      <!-- preenchido via JS -->
+    </div>
+  </aside>
+
+  <!-- Área principal -->
+  <main class="main">
+
+    <!-- Estado vazio: nenhum evento selecionado -->
+    <section class="estado-vazio" id="estado-vazio">
+      <div class="estado-vazio-conteudo">
+        <h2>Nenhum evento selecionado</h2>
+        <p>Crie um evento novo ou escolha um na lista ao lado para começar a lançar despesas.</p>
+      </div>
+    </section>
+
+    <!-- Conteúdo do evento ativo -->
+    <section class="evento-ativo oculto" id="evento-ativo">
+
+      <header class="evento-header">
+        <div>
+          <h2 class="evento-titulo" id="evento-titulo">—</h2>
+          <p class="evento-meta" id="evento-meta">—</p>
+        </div>
+        <button class="btn-excluir-evento" id="btn-excluir-evento" title="Excluir evento">Excluir evento</button>
+      </header>
+
+      <nav class="tabs">
+        <button class="tab ativa" data-tab="participantes">Participantes</button>
+        <button class="tab" data-tab="despesas">Despesas</button>
+        <button class="tab" data-tab="relatorio">Relatório</button>
+      </nav>
+
+      <!-- TAB: Participantes -->
+      <div class="tab-conteudo" id="tab-participantes">
+        <div class="card">
+          <div class="card-header">
+            <h3>Participantes do evento</h3>
+            <p class="card-sub">Quem topou esse evento.</p>
+          </div>
+          <ul class="lista-participantes" id="lista-participantes"></ul>
+          <form class="form-inline" id="form-add-participante">
+            <input type="text" id="input-novo-participante" placeholder="Nome do participante" required>
+            <button type="submit" class="btn-secundario">Adicionar</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- TAB: Despesas -->
+      <div class="tab-conteudo oculto" id="tab-despesas">
+        <div class="card">
+          <div class="card-header card-header-row">
+            <div>
+              <h3>Lançar nova despesa</h3>
+              <p class="card-sub">Quem pagou, quanto, e como divide.</p>
+            </div>
+          </div>
+
+          <form id="form-despesa" class="form-despesa">
+            <div class="campo-grupo">
+              <label for="despesa-titulo">Título da despesa</label>
+              <input type="text" id="despesa-titulo" placeholder="Ex: Churrasco, Bebidas, Aluguel da casa" required>
+            </div>
+
+            <div class="campo-linha">
+              <div class="campo-grupo">
+                <label for="despesa-valor">Valor total</label>
+                <input type="number" id="despesa-valor" step="0.01" min="0.01" placeholder="0,00" required>
+              </div>
+              <div class="campo-grupo">
+                <label for="despesa-pagador">Quem pagou</label>
+                <select id="despesa-pagador" required></select>
+              </div>
+              <div class="campo-grupo">
+                <label for="despesa-data">Data</label>
+                <input type="date" id="despesa-data" required>
+              </div>
+            </div>
+
+            <div class="campo-grupo">
+              <label>Quem participa dessa divisão</label>
+              <div class="checkbox-grid" id="checkbox-participantes-despesa"></div>
+            </div>
+
+            <div class="campo-grupo">
+              <label>Modo de divisão</label>
+              <div class="modo-divisao-tabs">
+                <button type="button" class="modo-tab ativa" data-modo="igual">Igualmente</button>
+                <button type="button" class="modo-tab" data-modo="cotas">Por cotas</button>
+                <button type="button" class="modo-tab" data-modo="manual">Manual</button>
+              </div>
+            </div>
+
+            <!-- Painel: divisão igual -->
+            <div class="painel-divisao" id="painel-igual">
+              <p class="hint">O valor será dividido em partes iguais entre os participantes marcados acima.</p>
+            </div>
+
+            <!-- Painel: divisão por cotas -->
+            <div class="painel-divisao oculto" id="painel-cotas">
+              <div class="campo-grupo campo-cotas-total">
+                <label for="input-total-cotas">Total de cotas da conta</label>
+                <input type="number" id="input-total-cotas" min="1" placeholder="Ex: 10">
+              </div>
+              <div class="lista-cotas" id="lista-cotas"></div>
+              <p class="hint" id="hint-cotas">As cotas atribuídas precisam somar o total de cotas informado.</p>
+            </div>
+
+            <!-- Painel: divisão manual -->
+            <div class="painel-divisao oculto" id="painel-manual">
+              <div class="lista-manual" id="lista-manual"></div>
+              <p class="hint" id="hint-manual">A soma dos valores precisa fechar com o valor total da despesa.</p>
+            </div>
+
+            <div class="form-acoes">
+              <span class="erro-form" id="erro-despesa"></span>
+              <button type="submit" class="btn-primario">Lançar despesa</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Despesas lançadas</h3>
+          </div>
+          <div class="lista-despesas" id="lista-despesas">
+            <p class="vazio-mensagem">Nenhuma despesa lançada ainda.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: Relatório -->
+      <div class="tab-conteudo oculto" id="tab-relatorio">
+        <div class="card">
+          <div class="card-header">
+            <h3>Resumo do evento</h3>
+          </div>
+          <div class="resumo-grid" id="resumo-grid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Saldo de cada participante</h3>
+            <p class="card-sub">Quanto cada pessoa pagou versus quanto deveria ter pago.</p>
+          </div>
+          <div class="lista-saldos" id="lista-saldos"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Quem paga quem</h3>
+            <p class="card-sub">O menor número possível de transferências para fechar a conta.</p>
+          </div>
+          <div class="lista-transacoes" id="lista-transacoes"></div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+</div>
+
+<!-- Modal: novo evento -->
+<div class="modal-overlay oculto" id="modal-novo-evento">
+  <div class="modal">
+    <h3>Novo evento</h3>
+    <form id="form-novo-evento">
+      <div class="campo-grupo">
+        <label for="novo-evento-titulo">Título do evento</label>
+        <input type="text" id="novo-evento-titulo" placeholder="Ex: Churrasco de fim de ano" required>
+      </div>
+      <div class="campo-grupo">
+        <label for="novo-evento-moeda">Moeda</label>
+        <select id="novo-evento-moeda">
+          <option value="BRL">R$ — Real (BRL)</option>
+          <option value="USD">$ — Dólar (USD)</option>
+          <option value="EUR">€ — Euro (EUR)</option>
+        </select>
+      </div>
+      <div class="campo-grupo">
+        <label>Participantes</label>
+        <div class="lista-novos-participantes" id="lista-novos-participantes">
+          <input type="text" class="input-participante-novo" placeholder="Nome do participante">
+        </div>
+        <button type="button" class="btn-link" id="btn-add-campo-participante">+ adicionar outro participante</button>
+      </div>
+      <div class="modal-acoes">
+        <span class="erro-form" id="erro-novo-evento"></span>
+        <button type="button" class="btn-secundario" id="btn-cancelar-evento">Cancelar</button>
+        <button type="submit" class="btn-primario">Criar evento</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
