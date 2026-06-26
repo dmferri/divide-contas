@@ -99,6 +99,32 @@ def validar_divisao_manual(valor_total_centavos: int, valores_centavos: Dict[int
         )
 
 
+def aplicar_pagamentos(saldos_despesas: Dict[int, int], pagamentos: List[Dict]) -> Dict[int, int]:
+    """
+    Aplica pagamentos (baixas, possivelmente parciais) sobre os saldos
+    calculados a partir das despesas, retornando o saldo restante de cada
+    participante.
+
+    Quando A paga a B um valor X (de A para B):
+    - O saldo de A (que era negativo, devedor) AUMENTA em X (fica menos negativo)
+    - O saldo de B (que era positivo, credor) DIMINUI em X (fica menos positivo)
+
+    pagamentos: lista de dicts no formato:
+        {"de": participante_id, "para": participante_id, "valor_centavos": int}
+    """
+    saldos_restantes = dict(saldos_despesas)
+
+    for pagamento in pagamentos:
+        de_id = pagamento["de"]
+        para_id = pagamento["para"]
+        valor = pagamento["valor_centavos"]
+
+        saldos_restantes[de_id] = saldos_restantes.get(de_id, 0) + valor
+        saldos_restantes[para_id] = saldos_restantes.get(para_id, 0) - valor
+
+    return saldos_restantes
+
+
 def calcular_saldos(participantes: List[int],
                      despesas: List[Dict]) -> Dict[int, int]:
     """
@@ -129,6 +155,64 @@ def calcular_saldos(participantes: List[int],
             saldos[pid] = saldos.get(pid, 0) - valor_devido
 
     return saldos
+
+
+def aplicar_abatimento_grupos(saldos: Dict[int, int],
+                               grupo_por_participante: Dict[int, int]) -> Tuple[Dict[int, int], List[Dict]]:
+    """
+    Abate saldos entre membros do mesmo grupo antes da simplificação geral
+    de dívidas. Ex: em uma família onde um membro tem +20 a receber e outro
+    tem -10 a pagar, o saldo líquido do grupo passa a ser +10, e esse valor
+    fica todo concentrado em UM participante "representante" do grupo
+    (o que tinha o maior saldo em módulo antes do abatimento) -- assim,
+    nas transações sugeridas com o restante dos participantes, só esse
+    representante aparece, já refletindo o abatimento interno.
+
+    saldos: {participante_id: saldo_centavos} (já líquido de despesas e pagamentos)
+    grupo_por_participante: {participante_id: grupo_id} -- participantes
+        sem grupo não devem aparecer neste dict.
+
+    Retorna:
+        saldos_ajustados: {participante_id: saldo_centavos} com o abatimento
+            interno já aplicado (participantes "absorvidos" ficam com 0,
+            o representante do grupo concentra o saldo líquido)
+        detalhes_grupos: lista de dicts com o detalhamento de cada grupo,
+            para exibição no relatório:
+            [{
+                "grupo_id": int,
+                "membros": [{"participante_id": int, "saldo_original": int}, ...],
+                "saldo_liquido": int,
+                "representante_id": int
+            }, ...]
+    """
+    saldos_ajustados = dict(saldos)
+    detalhes_grupos = []
+
+    # agrupa participantes por grupo_id
+    membros_por_grupo: Dict[int, List[int]] = {}
+    for pid, grupo_id in grupo_por_participante.items():
+        membros_por_grupo.setdefault(grupo_id, []).append(pid)
+
+    for grupo_id, membros in membros_por_grupo.items():
+        if len(membros) < 2:
+            continue  # grupo com 1 membro não tem o que abater internamente
+
+        saldo_liquido = sum(saldos.get(pid, 0) for pid in membros)
+
+        # representante: quem tinha o maior saldo em módulo antes do abatimento
+        representante_id = max(membros, key=lambda pid: abs(saldos.get(pid, 0)))
+
+        for pid in membros:
+            saldos_ajustados[pid] = saldo_liquido if pid == representante_id else 0
+
+        detalhes_grupos.append({
+            "grupo_id": grupo_id,
+            "membros": [{"participante_id": pid, "saldo_original": saldos.get(pid, 0)} for pid in membros],
+            "saldo_liquido": saldo_liquido,
+            "representante_id": representante_id
+        })
+
+    return saldos_ajustados, detalhes_grupos
 
 
 def simplificar_dividas(saldos: Dict[int, int]) -> List[Tuple[int, int, int]]:

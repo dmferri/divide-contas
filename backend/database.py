@@ -18,13 +18,30 @@ def get_connection():
 
 
 def init_db():
-    """Cria as tabelas do banco caso não existam ainda."""
+    """Cria as tabelas do banco caso não existam ainda, e aplica migrações
+    leves em bancos de dados já existentes (ex: adicionar colunas novas
+    em versões anteriores do schema)."""
     conn = get_connection()
     with open(SCHEMA_PATH, 'r', encoding='utf-8') as f:
         schema = f.read()
     conn.executescript(schema)
     conn.commit()
+    _aplicar_migracoes(conn)
     conn.close()
+
+
+def _aplicar_migracoes(conn):
+    """Adiciona colunas/tabelas que podem faltar em bancos criados por
+    versões anteriores do app, sem apagar dados existentes."""
+    colunas_participantes = [r['name'] for r in conn.execute("PRAGMA table_info(participantes)").fetchall()]
+    if 'grupo_id' not in colunas_participantes:
+        conn.execute("ALTER TABLE participantes ADD COLUMN grupo_id INTEGER REFERENCES grupos(id)")
+        conn.commit()
+
+    colunas_eventos = [r['name'] for r in conn.execute("PRAGMA table_info(eventos)").fetchall()]
+    if 'status' not in colunas_eventos:
+        conn.execute("ALTER TABLE eventos ADD COLUMN status TEXT NOT NULL DEFAULT 'aberto'")
+        conn.commit()
 
 
 def row_to_dict(row):

@@ -8,8 +8,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from divisao import (
     dividir_igualmente, dividir_por_cotas, validar_divisao_manual,
-    calcular_saldos, simplificar_dividas, DivisaoInvalidaError,
-    reais_para_centavos, centavos_para_reais
+    calcular_saldos, simplificar_dividas, aplicar_pagamentos, aplicar_abatimento_grupos,
+    DivisaoInvalidaError, reais_para_centavos, centavos_para_reais
 )
 
 
@@ -145,6 +145,103 @@ def _():
     assert reais_para_centavos(100.0) == 10000
     assert centavos_para_reais(3333) == 33.33
     assert centavos_para_reais(10000) == 100.0
+
+
+@teste("aplicar pagamentos - baixa total zera a dívida")
+def _():
+    saldos = {1: 6666, 2: -3333, 3: -3333}
+    pagamentos = [
+        {"de": 2, "para": 1, "valor_centavos": 3333},
+        {"de": 3, "para": 1, "valor_centavos": 3333},
+    ]
+    restante = aplicar_pagamentos(saldos, pagamentos)
+    assert restante[1] == 0, restante
+    assert restante[2] == 0, restante
+    assert restante[3] == 0, restante
+
+
+@teste("aplicar pagamentos - baixa parcial deixa saldo residual")
+def _():
+    saldos = {1: 10000, 2: -10000}
+    pagamentos = [{"de": 2, "para": 1, "valor_centavos": 4000}]
+    restante = aplicar_pagamentos(saldos, pagamentos)
+    assert restante[1] == 6000, restante  # ainda tem 60,00 a receber
+    assert restante[2] == -6000, restante  # ainda deve 60,00
+    # depois de um segundo pagamento parcial, deve fechar o restante
+    pagamentos2 = [{"de": 2, "para": 1, "valor_centavos": 6000}]
+    restante2 = aplicar_pagamentos(restante, pagamentos2)
+    assert restante2[1] == 0, restante2
+    assert restante2[2] == 0, restante2
+
+
+@teste("abatimento de grupo - exemplo do casal (devedor 10, credor 20)")
+def _():
+    # Pessoa 1 (casal, membro A): deve 10 -> saldo -1000
+    # Pessoa 2 (casal, membro B): tem a receber 20 -> saldo +2000
+    saldos = {1: -1000, 2: 2000, 3: -1000}  # pessoa 3 fora do grupo
+    grupo_por_participante = {1: 100, 2: 100}  # grupo 100 = "casal"
+
+    ajustados, detalhes = aplicar_abatimento_grupos(saldos, grupo_por_participante)
+
+    # saldo líquido do grupo = -1000 + 2000 = 1000 (10,00 a receber no total)
+    # representante é quem tinha maior saldo em módulo: pessoa 2 (2000 > 1000)
+    assert ajustados[2] == 1000, ajustados
+    assert ajustados[1] == 0, ajustados
+    assert ajustados[3] == -1000, ajustados  # participante fora do grupo não muda
+
+    assert len(detalhes) == 1
+    assert detalhes[0]["saldo_liquido"] == 1000
+    assert detalhes[0]["representante_id"] == 2
+
+
+@teste("abatimento de grupo - pais e filhos (pai absorve dívida do filho)")
+def _():
+    # Mãe: +50 a receber (pagou as contas)
+    # Filho: -20 a pagar
+    # Filha: -10 a pagar
+    # Todos no mesmo grupo "Família"
+    saldos = {10: 5000, 11: -2000, 12: -1000}
+    grupo_por_participante = {10: 1, 11: 1, 12: 1}
+
+    ajustados, detalhes = aplicar_abatimento_grupos(saldos, grupo_por_participante)
+
+    saldo_liquido_esperado = 5000 - 2000 - 1000  # = 2000 (20,00 a receber no total)
+    assert detalhes[0]["saldo_liquido"] == saldo_liquido_esperado
+    assert detalhes[0]["representante_id"] == 10  # mãe tinha o maior saldo em módulo
+    assert ajustados[10] == saldo_liquido_esperado
+    assert ajustados[11] == 0
+    assert ajustados[12] == 0
+
+
+@teste("abatimento de grupo - grupo de 1 membro não abate nada")
+def _():
+    saldos = {1: 1000, 2: -1000}
+    grupo_por_participante = {1: 99}  # só pessoa 1 está em grupo
+    ajustados, detalhes = aplicar_abatimento_grupos(saldos, grupo_por_participante)
+    assert ajustados == saldos  # nada muda
+    assert detalhes == []
+
+
+@teste("abatimento de grupo - integração completa com simplificação")
+def _():
+    # Cenário: evento com 4 pessoas. Casal (1,2) e mais 2 pessoas soltas (3,4)
+    # Despesas resultam em: 1: -1000, 2: +3000, 3: -1000, 4: -1000
+    saldos = {1: -1000, 2: 3000, 3: -1000, 4: -1000}
+    grupo_por_participante = {1: 50, 2: 50}
+
+    ajustados, detalhes = aplicar_abatimento_grupos(saldos, grupo_por_participante)
+    # grupo líquido: -1000 + 3000 = 2000, representante = pessoa 2
+    assert ajustados[2] == 2000
+    assert ajustados[1] == 0
+
+    transacoes = simplificar_dividas(ajustados)
+    # deve gerar transações de 3 e 4 para 2 (pessoa 1 nunca aparece, pois foi absorvida)
+    ids_envolvidos = set()
+    for devedor, credor, valor in transacoes:
+        ids_envolvidos.add(devedor)
+        ids_envolvidos.add(credor)
+    assert 1 not in ids_envolvidos, "pessoa 1 foi absorvida e não deveria aparecer nas transações"
+    assert sum(v for (_, c, v) in transacoes if c == 2) == 2000
 
 
 print("\n--- Testes concluídos ---")

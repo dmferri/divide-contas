@@ -3,10 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Divide Contas</title>
+<title>SharePay</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<script src="html2canvas.min.js"></script>
 </head>
 <body>
 
@@ -15,7 +16,7 @@
   <!-- Sidebar: lista de eventos -->
   <aside class="sidebar">
     <div class="sidebar-header">
-      <h1 class="brand">Divide<span class="brand-accent">Contas</span></h1>
+      <h1 class="brand">Share<span class="brand-accent">Pay</span></h1>
       <p class="brand-sub">cada evento, contas certas</p>
     </div>
 
@@ -43,11 +44,23 @@
     <section class="evento-ativo oculto" id="evento-ativo">
 
       <header class="evento-header">
-        <div>
-          <h2 class="evento-titulo" id="evento-titulo">—</h2>
+        <div class="evento-titulo-bloco">
+          <div class="evento-titulo-linha" id="evento-titulo-linha">
+            <h2 class="evento-titulo" id="evento-titulo">—</h2>
+            <button class="btn-editar-titulo" id="btn-editar-titulo" title="Editar título">editar</button>
+          </div>
+          <div class="evento-titulo-edicao oculto" id="evento-titulo-edicao">
+            <input type="text" id="input-editar-titulo">
+            <button class="btn-primario btn-pequeno" id="btn-salvar-titulo">Salvar</button>
+            <button class="btn-secundario btn-pequeno" id="btn-cancelar-titulo">Cancelar</button>
+          </div>
           <p class="evento-meta" id="evento-meta">—</p>
         </div>
-        <button class="btn-excluir-evento" id="btn-excluir-evento" title="Excluir evento">Excluir evento</button>
+        <div class="evento-acoes">
+          <span class="badge-status" id="badge-status">aberto</span>
+          <button class="btn-secundario" id="btn-toggle-status">Encerrar lançamentos</button>
+          <button class="btn-excluir-evento" id="btn-excluir-evento" title="Excluir evento">Excluir evento</button>
+        </div>
       </header>
 
       <nav class="tabs">
@@ -68,12 +81,33 @@
             <input type="text" id="input-novo-participante" placeholder="Nome do participante" required>
             <button type="submit" class="btn-secundario">Adicionar</button>
           </form>
+          <p class="hint oculto" id="aviso-evento-encerrado-participantes">
+            Este evento está encerrado. Reabra os lançamentos para editar participantes.
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Grupos</h3>
+            <p class="card-sub">
+              Membros do mesmo grupo abatem dívidas entre si automaticamente no relatório final
+              (ex: um casal, ou pais que cobrem a parte dos filhos).
+            </p>
+          </div>
+          <ul class="lista-grupos" id="lista-grupos"></ul>
+          <form class="form-inline" id="form-add-grupo">
+            <input type="text" id="input-novo-grupo" placeholder="Nome do grupo (ex: Família Silva)" required>
+            <button type="submit" class="btn-secundario">Criar grupo</button>
+          </form>
+          <p class="hint oculto" id="aviso-evento-encerrado-grupos">
+            Este evento está encerrado. Reabra os lançamentos para editar grupos.
+          </p>
         </div>
       </div>
 
       <!-- TAB: Despesas -->
       <div class="tab-conteudo oculto" id="tab-despesas">
-        <div class="card">
+        <div class="card" id="card-form-despesa">
           <div class="card-header card-header-row">
             <div>
               <h3>Lançar nova despesa</h3>
@@ -144,6 +178,10 @@
           </form>
         </div>
 
+        <p class="hint aviso-encerrado oculto" id="aviso-evento-encerrado-despesas">
+          Este evento está encerrado. Reabra os lançamentos para adicionar ou editar despesas.
+        </p>
+
         <div class="card">
           <div class="card-header">
             <h3>Despesas lançadas</h3>
@@ -156,17 +194,28 @@
 
       <!-- TAB: Relatório -->
       <div class="tab-conteudo oculto" id="tab-relatorio">
-        <div class="card">
-          <div class="card-header">
-            <h3>Resumo do evento</h3>
+        <div class="card" id="card-relatorio-imagem">
+          <div class="card-header card-header-row">
+            <div>
+              <h3>Resumo do evento</h3>
+            </div>
+            <button class="btn-secundario" id="btn-gerar-imagem">Gerar imagem para compartilhar</button>
           </div>
           <div class="resumo-grid" id="resumo-grid"></div>
+        </div>
+
+        <div class="card oculto" id="card-grupos-relatorio">
+          <div class="card-header">
+            <h3>Acordos internos de grupo</h3>
+            <p class="card-sub">Dívidas entre membros do mesmo grupo já foram abatidas automaticamente abaixo.</p>
+          </div>
+          <div id="lista-grupos-relatorio"></div>
         </div>
 
         <div class="card">
           <div class="card-header">
             <h3>Saldo de cada participante</h3>
-            <p class="card-sub">Quanto cada pessoa pagou versus quanto deveria ter pago.</p>
+            <p class="card-sub">Quanto cada pessoa pagou versus quanto ainda deve, já considerando pagamentos registrados.</p>
           </div>
           <div class="lista-saldos" id="lista-saldos"></div>
         </div>
@@ -177,6 +226,38 @@
             <p class="card-sub">O menor número possível de transferências para fechar a conta.</p>
           </div>
           <div class="lista-transacoes" id="lista-transacoes"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Registrar pagamento</h3>
+            <p class="card-sub">Marque quando alguém já pagar (total ou parcialmente) o que deve.</p>
+          </div>
+          <form id="form-pagamento" class="form-pagamento">
+            <div class="campo-linha campo-linha-pagamento">
+              <div class="campo-grupo">
+                <label for="pagamento-de">Quem pagou</label>
+                <select id="pagamento-de" required></select>
+              </div>
+              <div class="campo-grupo">
+                <label for="pagamento-para">Para quem</label>
+                <select id="pagamento-para" required></select>
+              </div>
+              <div class="campo-grupo">
+                <label for="pagamento-valor">Valor</label>
+                <input type="number" id="pagamento-valor" step="0.01" min="0.01" placeholder="0,00" required>
+              </div>
+              <div class="campo-grupo">
+                <label for="pagamento-data">Data</label>
+                <input type="date" id="pagamento-data" required>
+              </div>
+            </div>
+            <div class="form-acoes">
+              <span class="erro-form" id="erro-pagamento"></span>
+              <button type="submit" class="btn-primario">Registrar pagamento</button>
+            </div>
+          </form>
+          <div class="lista-pagamentos" id="lista-pagamentos"></div>
         </div>
       </div>
 
