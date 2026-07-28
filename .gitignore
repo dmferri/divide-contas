@@ -1,4 +1,5 @@
-﻿backend/divide_contas.db
+backend/sharepay.db
+backend/divide_contas.db
 backend/venv/
 backend/__pycache__/
 *.pyc
